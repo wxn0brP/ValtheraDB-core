@@ -1,4 +1,4 @@
-import { addId } from "../helpers/addId";
+import { addId, addIdBulk } from "../helpers/addId";
 import { Data } from "../types/data";
 import { VQueryT } from "../types/query";
 import { findUtil } from "../utils/findUtil";
@@ -17,6 +17,28 @@ export abstract class CustomAdapterBase extends AdapterBase {
 		const { collection, data } = query;
 		await this.fileCpu.add(collection, query);
 		return data;
+	}
+
+	/**
+	 * Add multiple entries to the specified database in a single write.
+	 */
+	async bulkAdd(query: VQueryT.BulkAdd) {
+		await this.ensureCollection(query.collection);
+		await addIdBulk(query, this);
+		const { collection, datas } = query;
+
+		if (typeof this.fileCpu.addBulk === "function") {
+			await this.fileCpu.addBulk(collection, query);
+		} else {
+			for (const data of datas) {
+				await this.fileCpu.add(collection, {
+					...query,
+					data,
+				});
+			}
+		}
+
+		return datas;
 	}
 
 	/**

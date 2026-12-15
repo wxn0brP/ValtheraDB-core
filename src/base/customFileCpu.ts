@@ -39,6 +39,13 @@ export class CustomFileCpu implements FileCpu {
 		await this._writeFile(file, entries);
 	}
 
+	async addBulk(file: string, config: VQueryT.BulkAdd): Promise<void> {
+		file = pathRepair(file);
+		const entries = await this._readFile(file);
+		for (const data of config.datas) entries.push(data);
+		await this._writeFile(file, entries);
+	}
+
 	async find(file: string, config: VQueryT.Find): Promise<Data[]> {
 		file = pathRepair(file);
 		const entries = await this._readFile(file);

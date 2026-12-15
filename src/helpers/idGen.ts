@@ -1,5 +1,8 @@
 import { Id } from "../types/Id";
 
+const UNIQUE_WINDOW_MS = 1000;
+const TIMESTAMPS_TRIM_AT = 1024;
+
 interface GetUniqueRandomOpts {
 	time: string;
 	partsSchema: number[];
@@ -8,7 +11,7 @@ interface GetUniqueRandomOpts {
 
 export function getIdData() {
 	return {
-		usedIds: new Map(),
+		usedIds: new Map<string, number>(),
 		lastId: undefined as Id | undefined,
 		lastTimeStr: "",
 		lastCounter: 0,
@@ -51,17 +54,27 @@ export function genId(
 	return id;
 }
 
+function expireUsedIds(idData: IdData, now: number) {
+	for (const [id, expiresAt] of idData.usedIds) {
+		if (expiresAt > now) break;
+		idData.usedIds.delete(id);
+	}
+}
+
 /**
  * Generates a unique random identifier based on time and parts.
  */
 function getUniqueRandom(opts: GetUniqueRandomOpts, idData: IdData): string {
+	const partsLengthSum = opts.partsSchema.reduce((acc, num) => acc + num, 0);
+	const now = Date.now();
+	expireUsedIds(idData, now);
+
 	while (true) {
 		let minValue = 0;
 		if (idData.lastTimeStr === opts.time) {
 			minValue = idData.lastCounter + 1;
 		}
 
-		const partsLengthSum = opts.partsSchema.reduce((acc, num) => acc + num, 0);
 		const partsData = generateBase36InRange(minValue, partsLengthSum, idData);
 		const parts = splitStringByArray(opts.partsSchema, partsData);
 
@@ -69,10 +82,11 @@ function getUniqueRandom(opts: GetUniqueRandomOpts, idData: IdData): string {
 			opts.time,
 			...parts,
 		].join("-");
+		const expiresAt = idData.usedIds.get(id);
 
-		if (!idData.usedIds.has(id)) {
-			idData.usedIds.set(id, true);
-			setTimeout(() => idData.usedIds.delete(id), 1000);
+		if (expiresAt === undefined || expiresAt <= now) {
+			if (expiresAt !== undefined) idData.usedIds.delete(id);
+			idData.usedIds.set(id, now + UNIQUE_WINDOW_MS);
 			idData.lastId = id;
 			idData.lastTimeStr = opts.time;
 			idData.lastCounter = idData.lastRandomValue;
@@ -101,7 +115,19 @@ function trackLoad(idData: IdData) {
 		idData.startIndex++;
 	}
 
-	return idData.recentIdsTimestamps.length - idData.startIndex;
+	const load = idData.recentIdsTimestamps.length - idData.startIndex;
+
+	if (
+		idData.startIndex > TIMESTAMPS_TRIM_AT &&
+		idData.startIndex * 2 > idData.recentIdsTimestamps.length
+	) {
+		idData.recentIdsTimestamps = idData.recentIdsTimestamps.slice(
+			idData.startIndex,
+		);
+		idData.startIndex = 0;
+	}
+
+	return load;
 }
 
 /**

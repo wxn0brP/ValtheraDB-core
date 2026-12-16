@@ -13,6 +13,7 @@ export function findObj(
 }
 
 export function matchObj(config: VQuery, obj: Data) {
+	if (config.compiledSearch) return config.compiledSearch(obj);
 	return hasFieldsAdvanced(obj, config.search!);
 }
 
@@ -20,6 +21,7 @@ export function matchObj(config: VQuery, obj: Data) {
  * @returns reference to object or new object
  */
 export function updateObj(config: VQueryT.Update, obj: Data): DataInternal {
-	updateObjectAdvanced(obj, config.updater);
+	if (config.compiledUpdater) config.compiledUpdater(obj);
+	else updateObjectAdvanced(obj, config.updater);
 	return obj;
 }

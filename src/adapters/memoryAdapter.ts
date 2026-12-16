@@ -1,7 +1,7 @@
 import { CustomAdapterBase } from "../base/customAdapter";
 import { CustomFileCpu } from "../base/customFileCpu";
 import { VQueryT } from "../types/query";
-import { hasFieldsAdvanced } from "../utils/hasFieldsAdvanced";
+import { resolveCompiledSearch } from "../utils/compileQuery";
 
 export class MemoryAdapter extends CustomAdapterBase {
 	memory: Map<string, any[]>;
@@ -52,9 +52,8 @@ export class MemoryAdapter extends CustomAdapterBase {
 	}
 
 	async count(config: VQueryT.Count) {
-		const search = config.search ?? {};
-		return this._readMemory(config.collection).filter(item =>
-			hasFieldsAdvanced(item, search),
-		).length;
+		const matches = resolveCompiledSearch(config);
+		return this._readMemory(config.collection).filter(item => matches(item))
+			.length;
 	}
 }

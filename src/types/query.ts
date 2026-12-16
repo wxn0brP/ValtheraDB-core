@@ -29,6 +29,8 @@ export interface VQuery<T = Data> {
 	control?: VQuery_Control;
 	transaction?: TransactionHandle;
 	index?: IndexDefinition;
+	compiledSearch?: (obj: any) => boolean;
+	compiledUpdater?: (obj: any) => void;
 }
 
 export namespace VQueryT {
@@ -50,33 +52,41 @@ export namespace VQueryT {
 
 	export type Find<T = Data> = QueryBase<T> & {
 		search?: NoInfer<Search<T>>;
+		compiledSearch?: (obj: any) => boolean;
 		findOpts?: FindOpts<T>;
 		dbFindOpts?: DbFindOpts<T>;
 	};
 
 	export type FindOne<T = Data> = QueryBase<T> & {
 		search: NoInfer<Search<T>>;
+		compiledSearch?: (obj: any) => boolean;
 		findOpts?: FindOpts<T>;
 	};
 
 	export type Update<T = Data> = QueryBase<T> & {
 		search: NoInfer<Search<T>>;
 		updater: NoInfer<Updater<T>>;
+		compiledSearch?: (obj: any) => boolean;
+		compiledUpdater?: (obj: any) => void;
 	};
 
 	export type Remove<T = Data> = QueryBase<T> & {
 		search: NoInfer<Search<T>>;
+		compiledSearch?: (obj: any) => boolean;
 	};
 
 	export type UpdateOneOrAdd<T = Data> = QueryBase<T> & {
 		search: NoInfer<Search<T>>;
 		updater: NoInfer<Updater<T>>;
+		compiledSearch?: (obj: any) => boolean;
+		compiledUpdater?: (obj: any) => void;
 		add_arg?: NoInfer<Arg<T>>;
 		id_gen?: boolean;
 	};
 
 	export type ToggleOne<T = Data> = QueryBase<T> & {
 		search: NoInfer<Search<T>>;
+		compiledSearch?: (obj: any) => boolean;
 		data: NoInfer<Arg<T>>;
 	};
 
@@ -100,6 +110,7 @@ export namespace VQueryT {
 
 	export type Count<T = Data> = QueryBase<T> & {
 		search?: NoInfer<Search<T>>;
+		compiledSearch?: (obj: any) => boolean;
 	};
 
 	export interface Collection {

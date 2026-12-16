@@ -2,7 +2,10 @@ import { QueryValidationError } from "../errors";
 import { Data, DataInternal } from "../types/data";
 import { FileCpu } from "../types/fileCpu";
 import { VQueryT } from "../types/query";
-import { matchObj, updateObj } from "../utils/process";
+import {
+	resolveCompiledSearch,
+	resolveCompiledUpdater,
+} from "../utils/compileQuery";
 import { updateFindObject } from "../utils/projection";
 
 export type WriteFile = (file: string, data: any[]) => Promise<void>;
@@ -50,9 +53,10 @@ export class CustomFileCpu implements FileCpu {
 		file = pathRepair(file);
 		const entries = await this._readFile(file);
 		const findOpts = config.findOpts || {};
+		const matches = resolveCompiledSearch(config);
 		const result: Data[] = [];
 		for (let i = 0; i < entries.length; i++) {
-			if (matchObj(config, entries[i])) {
+			if (matches(entries[i])) {
 				const obj = this.requireClone
 					? structuredClone(entries[i])
 					: entries[i];
@@ -68,9 +72,10 @@ export class CustomFileCpu implements FileCpu {
 	): Promise<DataInternal | false> {
 		file = pathRepair(file);
 		const entries = await this._readFile(file);
+		const matches = resolveCompiledSearch(config);
 
 		for (const entry of entries) {
-			const isMatch = matchObj(config, entry);
+			const isMatch = matches(entry);
 			if (!isMatch) continue;
 			const obj = this.requireClone ? structuredClone(entry) : entry;
 			return updateFindObject(obj, config.findOpts || {}) as DataInternal;
@@ -85,12 +90,13 @@ export class CustomFileCpu implements FileCpu {
 	): Promise<DataInternal[]> {
 		file = pathRepair(file);
 		let entries: DataInternal[] = await this._readFile(file);
+		const matches = resolveCompiledSearch(config);
 		const removed: DataInternal[] = [];
 
 		entries = entries.filter(entry => {
 			if (removed.length && one) return true;
 
-			if (matchObj(config, entry)) {
+			if (matches(entry)) {
 				removed.push(entry);
 				return false;
 			}
@@ -110,15 +116,17 @@ export class CustomFileCpu implements FileCpu {
 	): Promise<DataInternal[]> {
 		file = pathRepair(file);
 		let entries: DataInternal[] = await this._readFile(file);
+		const matches = resolveCompiledSearch(config);
+		const apply = resolveCompiledUpdater(config);
 		const updated: DataInternal[] = [];
 
 		entries = entries.map(entry => {
 			if (updated.length && one) return entry;
 
-			if (matchObj(config, entry)) {
-				const updatedEntry = updateObj(config, entry);
-				updated.push(updatedEntry);
-				return updatedEntry;
+			if (matches(entry)) {
+				apply(entry);
+				updated.push(entry);
+				return entry;
 			}
 
 			return entry;

@@ -63,30 +63,25 @@ export function convertSearchObjToSearchArray(
 	obj: Record<string, any>,
 	parentKeys: string[] = [],
 ): string[][] {
-	return Object.entries(obj).reduce((acc, [key, value]) => {
+	const result: string[][] = [];
+
+	for (const [key, value] of Object.entries(obj)) {
+		if (!value) continue;
+
 		const currentPath = [
 			...parentKeys,
 			key,
 		];
 
-		if (!value) {
-			return acc;
-		} else if (
-			typeof value === "object" &&
-			value !== null &&
-			!Array.isArray(value)
-		) {
-			return [
-				...acc,
-				...convertSearchObjToSearchArray(value, currentPath),
-			];
+		if (typeof value === "object" && value !== null && !Array.isArray(value)) {
+			for (const path of convertSearchObjToSearchArray(value, currentPath))
+				result.push(path);
 		} else {
-			return [
-				...acc,
-				currentPath,
-			];
+			result.push(currentPath);
 		}
-	}, []);
+	}
+
+	return result;
 }
 
 export async function processRelations(

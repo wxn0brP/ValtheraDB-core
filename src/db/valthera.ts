@@ -143,12 +143,45 @@ export class ValtheraClass implements ValtheraCompatible {
 		});
 	}
 
+	private async _invoke(
+		name: DbOp,
+		query: VQuery<any> | string,
+		txHandle?: TransactionHandle,
+	) {
+		if (!isKnownOp(name))
+			throw new errors.QueryValidationError(
+				`Unknown operation "${String(name)}"`,
+				{
+					op: name,
+				},
+			);
+
+		if (this.options.validateQueries) validateQuery(query, name);
+
+		const method = (this.adapter as any)[name];
+		try {
+			if (txHandle) return await method.call(this.adapter, query, txHandle);
+
+			return await this.executor.addOp(
+				method.bind(this.adapter),
+				query,
+				typeof query === "string" ? query : query.collection,
+			);
+		} catch (err) {
+			throw errors.wrapAdapterError(err, {
+				op: name,
+				collection: typeof query === "string" ? query : query?.collection,
+				adapter: this.adapter?.version,
+			});
+		}
+	}
+
 	async execute<T>(
 		name: DbOp,
 		query: VQuery<any> | string,
 		txHandle?: TransactionHandle,
 	) {
-		await this.init();
+		if (!this.adapter?._inited) await this.init();
 
 		const collection =
 			typeof query === "string" ? query : (query?.collection as string);
@@ -164,61 +197,48 @@ export class ValtheraClass implements ValtheraCompatible {
 		if (txHandle && query && typeof query === "object")
 			query.transaction = txHandle;
 
-		const plugins = this._plugins.filter(
-			p => !p.collections || p.collections.includes(collection),
-		);
-		const self = this;
-		let idx = 0;
+		let result: any;
+		let emittedOp: DbOp = name;
+		let emittedQuery = query;
 
-		const ctx: PluginContext = {
-			op: name as string,
-			kind: getOpKind(name as string),
-			collection,
-			query,
-			next: async () => {
-				if (idx < plugins.length) return plugins[idx++].execute(ctx);
-				if (txHandle && ctx.query && typeof ctx.query === "object")
-					ctx.query.transaction = txHandle;
+		if (this._plugins.length === 0) {
+			result = await this._invoke(name, query, txHandle);
+		} else {
+			const plugins = this._plugins.filter(
+				p => !p.collections || p.collections.includes(collection),
+			);
+			let idx = 0;
 
-				if (!isKnownOp(ctx.op))
-					throw new errors.QueryValidationError(
-						`Unknown operation "${ctx.op}"`,
-						{
-							op: ctx.op,
-						},
-					);
+			const ctx: PluginContext = {
+				op: name as string,
+				kind: getOpKind(name as string),
+				collection,
+				query,
+				next: async () => {
+					if (idx < plugins.length) return plugins[idx++].execute(ctx);
+					if (txHandle && ctx.query && typeof ctx.query === "object")
+						ctx.query.transaction = txHandle;
 
-				if (self.options.validateQueries) validateQuery(ctx.query, ctx.op);
+					return this._invoke(ctx.op as DbOp, ctx.query, txHandle);
+				},
+				setOp(op: string, q?: any) {
+					rewriteOp(ctx, op, q);
+				},
+				setQuery(q: any) {
+					rewriteOp(ctx, ctx.op, q);
+				},
+			};
 
-				try {
-					if (txHandle) return await self.adapter[ctx.op](ctx.query, txHandle);
+			result = await ctx.next();
+			emittedOp = ctx.op as DbOp;
+			emittedQuery = ctx.query;
+		}
 
-					return await self.executor.addOp(
-						self.adapter[ctx.op].bind(self.adapter),
-						ctx.query,
-						typeof ctx.query === "string" ? ctx.query : ctx.query.collection,
-					);
-				} catch (err) {
-					throw errors.wrapAdapterError(err, {
-						op: ctx.op,
-						collection:
-							typeof ctx.query === "string" ? ctx.query : ctx.query?.collection,
-						adapter: self.adapter?.version,
-					});
-				}
-			},
-			setOp(op: string, q?: any) {
-				rewriteOp(ctx, op, q);
-			},
-			setQuery(q: any) {
-				rewriteOp(ctx, ctx.op, q);
-			},
-		};
-
-		const result = await ctx.next();
 		const emittedCollection =
-			typeof ctx.query === "string" ? ctx.query : ctx.query?.collection;
-		this.emitter.emit(ctx.op as DbOp, ctx.query, result, emittedCollection);
+			typeof emittedQuery === "string"
+				? emittedQuery
+				: emittedQuery?.collection;
+		this.emitter.emit(emittedOp, emittedQuery, result, emittedCollection);
 		return result as T;
 	}
 

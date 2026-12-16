@@ -21,7 +21,9 @@ const defaultCollection = "__default__";
  */
 export class Executor implements ExecutorInterface {
 	queue: Task[] = [];
+	head = 0;
 	isExecuting: boolean = false;
+	onDrain?: () => void;
 
 	/**
 	 * Add an asynchronous operation to the execution queue.
@@ -44,11 +46,14 @@ export class Executor implements ExecutorInterface {
 	async execute() {
 		if (this.isExecuting) return;
 		this.isExecuting = true;
-		while (this.queue.length > 0) {
-			const q = this.queue.shift()!;
+		while (this.head < this.queue.length) {
+			const q = this.queue[this.head++];
 			await q.func(q.query).then(q.resolve).catch(q.reject);
 		}
+		this.queue.length = 0;
+		this.head = 0;
 		this.isExecuting = false;
+		this.onDrain?.();
 	}
 }
 
@@ -71,13 +76,19 @@ export class SmartExecutor implements ExecutorInterface {
 		let entry = this.collections.get(key);
 
 		if (!entry) {
-			entry = {
-				executor: new Executor(),
+			const executor = new Executor();
+			const newEntry: SmartExecutorEntry = {
+				executor,
 				interval: null,
 			};
-			this.collections.set(key, entry);
-		} else if (entry.interval) clearTimeout(entry.interval);
-		entry.interval = this.scheduleCleanup(key, entry);
+			executor.onDrain = () => {
+				if (this.collections.get(key) !== newEntry) return;
+				if (newEntry.interval) clearTimeout(newEntry.interval);
+				newEntry.interval = this.scheduleCleanup(key, newEntry);
+			};
+			this.collections.set(key, newEntry);
+			entry = newEntry;
+		}
 
 		return entry.executor.addOp(func, query);
 	}

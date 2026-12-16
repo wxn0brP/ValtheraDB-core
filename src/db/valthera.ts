@@ -432,7 +432,7 @@ export class ValtheraClass implements ValtheraCompatible {
 		collections: string[],
 		fn: (tx: Transaction) => Promise<T>,
 	): Promise<T> {
-		await this.init();
+		if (!this.adapter?._inited) await this.init();
 
 		const releases: Array<() => void> = [];
 

@@ -126,7 +126,55 @@ export async function findUtil(
 			groups.set("all", datas.slice());
 		}
 
+		const aggSpecs: Array<{
+			out: string;
+			src: string;
+			kind: "count" | "min" | "max" | "avg" | "sum";
+			slot: number;
+		}> = [];
+		const nullSlots: number[] = [];
+		const sources = [
+			[
+				"count",
+				count,
+			],
+			[
+				"min",
+				min,
+			],
+			[
+				"max",
+				max,
+			],
+			[
+				"avg",
+				avg,
+			],
+			[
+				"sum",
+				sum,
+			],
+		] as const;
+
+		let aggSlots = 0;
+		for (const [kind, obj] of sources) {
+			if (!obj) continue;
+			for (const [out, src] of Object.entries(obj)) {
+				if (isUnsafeKey(out)) continue;
+				aggSpecs.push({
+					out,
+					src,
+					kind,
+					slot: aggSlots,
+				});
+				if (kind === "min" || kind === "max") nullSlots.push(aggSlots);
+				aggSlots += kind === "avg" || kind === "sum" ? 2 : 1;
+			}
+		}
+
+		const acc = new Array<number | null>(aggSlots).fill(null);
 		const aggregated: Data[] = [];
+
 		for (const [, groupItems] of groups) {
 			const result: Data = {};
 
@@ -137,80 +185,38 @@ export async function findUtil(
 				}
 			}
 
-			if (count) {
-				for (const [outKey, srcKey] of Object.entries(count)) {
-					if (isUnsafeKey(outKey)) continue;
-					let c = 0;
-					for (let i = 0; i < groupItems.length; i++) {
-						const v = getOwnValue(groupItems[i], srcKey);
-						if (v !== undefined && v !== null) c++;
+			acc.fill(0);
+			for (const slot of nullSlots) acc[slot] = null;
+
+			for (const item of groupItems) {
+				for (const spec of aggSpecs) {
+					const v = getOwnValue(item, spec.src);
+					if (spec.kind === "count") {
+						if (v !== undefined && v !== null)
+							acc[spec.slot] = (acc[spec.slot] as number) + 1;
+					} else if (spec.kind === "min" || spec.kind === "max") {
+						if (typeof v === "number") {
+							const best = acc[spec.slot];
+							if (best === null || (spec.kind === "min" ? v < best : v > best))
+								acc[spec.slot] = v;
+						}
+					} else if (typeof v === "number") {
+						acc[spec.slot] = (acc[spec.slot] as number) + v;
+						acc[spec.slot + 1] = (acc[spec.slot + 1] as number) + 1;
 					}
-					result[outKey] = c;
 				}
 			}
 
-			const minEntries = min ? Object.entries(min) : null;
-			const maxEntries = max ? Object.entries(max) : null;
-			const avgEntries = avg ? Object.entries(avg) : null;
-			const sumEntries = sum ? Object.entries(sum) : null;
-
-			if (minEntries) {
-				for (const [outKey, srcField] of minEntries) {
-					if (isUnsafeKey(outKey)) continue;
-					let best: number | null = null;
-					for (let i = 0; i < groupItems.length; i++) {
-						const v = getOwnValue(groupItems[i], srcField);
-						if (typeof v === "number") {
-							if (best === null || v < best) best = v;
-						}
-					}
-					result[outKey] = best;
-				}
-			}
-
-			if (maxEntries) {
-				for (const [outKey, srcField] of maxEntries) {
-					if (isUnsafeKey(outKey)) continue;
-					let best: number | null = null;
-					for (let i = 0; i < groupItems.length; i++) {
-						const v = getOwnValue(groupItems[i], srcField);
-						if (typeof v === "number") {
-							if (best === null || v > best) best = v;
-						}
-					}
-					result[outKey] = best;
-				}
-			}
-
-			if (avgEntries) {
-				for (const [outKey, srcField] of avgEntries) {
-					if (isUnsafeKey(outKey)) continue;
-					let total = 0;
-					let c = 0;
-					for (let i = 0; i < groupItems.length; i++) {
-						const v = getOwnValue(groupItems[i], srcField);
-						if (typeof v === "number") {
-							total += v;
-							c++;
-						}
-					}
-					result[outKey] = c > 0 ? total / c : null;
-				}
-			}
-
-			if (sumEntries) {
-				for (const [outKey, srcField] of sumEntries) {
-					if (isUnsafeKey(outKey)) continue;
-					let total = 0;
-					let c = 0;
-					for (let i = 0; i < groupItems.length; i++) {
-						const v = getOwnValue(groupItems[i], srcField);
-						if (typeof v === "number") {
-							total += v;
-							c++;
-						}
-					}
-					result[outKey] = c > 0 ? total : null;
+			for (const spec of aggSpecs) {
+				if (spec.kind === "count") {
+					result[spec.out] = acc[spec.slot] as number;
+				} else if (spec.kind === "min" || spec.kind === "max") {
+					result[spec.out] = acc[spec.slot];
+				} else {
+					const total = acc[spec.slot] as number;
+					const c = acc[spec.slot + 1] as number;
+					result[spec.out] =
+						c > 0 ? (spec.kind === "avg" ? total / c : total) : null;
 				}
 			}
 

@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.13.2](https://github.com/wxn0brP/ValtheraDB-core/compare/v0.13.1...v0.13.2) (2026-12-16)
+
+
+### Bug Fixes
+
+* transaction ([dcd8537](https://github.com/wxn0brP/ValtheraDB-core/commit/dcd8537be8fd2abef6ef57edd4c729cef0af12ce))
+
 ### [0.13.1](https://github.com/wxn0brP/ValtheraDB-core/compare/v0.13.0...v0.13.1) (2026-12-16)
 
 

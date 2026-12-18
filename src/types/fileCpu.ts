@@ -9,6 +9,12 @@ export interface FileCpu {
 	add(file: string, config: VQueryT.Add, opts?: any): Promise<void>;
 
 	/**
+	 * Asynchronously adds multiple entries to a file.
+	 * @returns A promise resolving to `void`.
+	 */
+	addBulk?(file: string, config: VQueryT.BulkAdd, opts?: any): Promise<void>;
+
+	/**
 	 * Asynchronously finds multiple entries in a file based on search criteria.
 	 * @returns A promise resolving to an array of found entries, or `false` if the file does not exist.
 	 */

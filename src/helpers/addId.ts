@@ -67,7 +67,7 @@ async function applyIdGen(
 	const { idKey = "_id", numberId, idGen } = adapter.adapterOpts;
 	assertSafeIdKey(idKey);
 
-	const targets = records.filter(data => !data[idKey]);
+	const targets = records.filter(data => !Object.hasOwn(data, idKey));
 	if (!targets.length) return;
 
 	const generator = idGen ?? (numberId ? numberIdGen : defaultIdGen);

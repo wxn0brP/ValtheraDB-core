@@ -91,14 +91,16 @@ function compileLeaf(
 					);
 	}
 
+	const missingParent = raw === "exists" ? !operand : false;
+
 	return obj => {
 		let parent: any = obj;
 		for (let i = 0; i < last; i++) {
-			if (parent === null || typeof parent !== "object") return false;
+			if (parent === null || typeof parent !== "object") return missingParent;
 			const key = path[i];
 			parent = Object.hasOwn(parent, key) ? parent[key] : undefined;
 		}
-		if (parent === null || typeof parent !== "object") return false;
+		if (parent === null || typeof parent !== "object") return missingParent;
 		const key = path[last];
 		const target = Object.hasOwn(parent, key) ? parent[key] : undefined;
 		return raw === "exists"

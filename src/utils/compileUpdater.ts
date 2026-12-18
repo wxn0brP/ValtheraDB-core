@@ -142,6 +142,7 @@ function collectLeaves(
 	if (!handler) return;
 
 	if (
+		raw !== "set" &&
 		typeof operand === "object" &&
 		operand !== null &&
 		!Array.isArray(operand)

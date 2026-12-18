@@ -38,7 +38,7 @@ export type ValueUpdater<T = any> = {
 	 *
 	 * Note: same as { name: value }
 	 */
-	$set?: IsStrict extends true ? FieldsOf<T> : NestedValue<T, any>;
+	$set?: IsStrict extends true ? FieldsOf<WithId<T>> : NestedValue<T, any>;
 };
 
 export type UpdaterArg<T = any> = IsStrict extends true

@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.13.3](https://github.com/wxn0brP/ValtheraDB-core/compare/v0.13.2...v0.13.3) (2026-12-18)
+
+
+### Features
+
+* FileCpu.addBulk ([2e9bc85](https://github.com/wxn0brP/ValtheraDB-core/commit/2e9bc85d707d54ac7ea789b58346aab37d2dc969))
+
+
+### Bug Fixes
+
+* bugs & edge cases ([01b20f1](https://github.com/wxn0brP/ValtheraDB-core/commit/01b20f1294ca3b8ad76e94c39b4bdbb4c15e0811))
+
 ### [0.13.2](https://github.com/wxn0brP/ValtheraDB-core/compare/v0.13.1...v0.13.2) (2026-12-16)
 
 
